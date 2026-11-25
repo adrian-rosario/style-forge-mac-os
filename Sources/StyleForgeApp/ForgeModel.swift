@@ -103,8 +103,23 @@ final class ForgeModel {
             case .fixed(let p): p
             case .extract(let n): PaletteExtractor.medianCut(small.pixels, colorCount: n)
             }
-        let dithered = Ditherer.apply(
-            small, palette: palette, mode: settings.ditherMode, strength: settings.ditherStrength)
+        // GPU for the parallelizable modes (none/ordered), with a CPU fallback;
+        // error-diffusion is sequential, so it stays on the CPU.
+        let dithered: PixelBuffer
+        switch settings.ditherMode {
+        case .none, .ordered:
+            dithered =
+                MetalPixelArtRenderer.shared?.render(
+                    small, palette: palette, ordered: settings.ditherMode == .ordered,
+                    strength: settings.ditherStrength)
+                ?? Ditherer.apply(
+                    small, palette: palette, mode: settings.ditherMode,
+                    strength: settings.ditherStrength)
+        case .floydSteinberg, .atkinson:
+            dithered = Ditherer.apply(
+                small, palette: palette, mode: settings.ditherMode,
+                strength: settings.ditherStrength)
+        }
         let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
         return (output, small, palette)
     }
