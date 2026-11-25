@@ -16,6 +16,7 @@ final class ForgeModel {
     private(set) var source: PixelBuffer?
     private(set) var sourceImage: CGImage?
     private(set) var outputImage: CGImage?
+    private(set) var smallImage: CGImage?  // pre-upscale, for crisp native-resolution tiling
     private(set) var resolvedPalette: Palette?
     private(set) var isRendering = false
 
@@ -43,8 +44,15 @@ final class ForgeModel {
     var patternBlend = 0.25
     var selectedRegion: CGRect?  // in output-image pixel coordinates
     private(set) var patternTile: CGImage?
+    private(set) var patternTileVersion = 0
+    private(set) var activeEngineName: String?
     private(set) var isMakingPattern = false
     private(set) var patternError: String?
+
+    // Repeat workspace (M8).
+    var repeatType: RepeatType = .straight
+    var repeatGhost = 0.35
+    var repeatGuides = true
 
     private var renderTask: Task<Void, Never>?
     private var cachedSmall: PixelBuffer?
@@ -109,6 +117,7 @@ final class ForgeModel {
             resolvedPalette = rendered.palette
             cycleSource = rendered.indexed
             outputImage = ImageBridge.cgImage(from: rendered.output)
+            smallImage = ImageBridge.cgImage(from: rendered.small)
             isRendering = false
         }
     }
@@ -192,15 +201,19 @@ final class ForgeModel {
     /// Send the current result + selected region to the pattern-forge service and
     /// show the returned seamless tile. Pixelation is local; tiling is the service.
     func generatePattern() {
-        guard let outputImage, let region = selectedRegion else { return }
-        let w = Int(region.size.width), h = Int(region.size.height)
-        guard w > 0, h > 0 else { return }
-        guard let url = URL(string: serviceURLString), let png = ImageBridge.pngData(from: outputImage)
+        guard let region = selectedRegion, let small = smallImage else { return }
+        // Tile the pre-upscale image for crisp, native-resolution tiles — map the
+        // on-screen (upscaled) selection back into small-image pixels.
+        let scale = max(1, pixelScale)
+        let sx = min(max(0, Int(region.origin.x) / scale), small.width - 1)
+        let sy = min(max(0, Int(region.origin.y) / scale), small.height - 1)
+        let sw = min(max(1, Int(region.size.width) / scale), small.width - sx)
+        let sh = min(max(1, Int(region.size.height) / scale), small.height - sy)
+        guard let url = URL(string: serviceURLString), let png = ImageBridge.pngData(from: small)
         else {
             patternError = "Invalid service URL or image"
             return
         }
-        let x = Int(region.origin.x), y = Int(region.origin.y)
         let client = PatternForgeClient(baseURL: url)
         let options = PatternForgeClient.Options(mode: patternMode, blend: patternBlend)
 
@@ -209,9 +222,11 @@ final class ForgeModel {
         Task {
             do {
                 let data = try await client.makeTile(
-                    imagePNG: png, x: x, y: y, width: w, height: h, options: options)
+                    imagePNG: png, x: sx, y: sy, width: sw, height: sh, options: options)
                 patternTile = ImageBridge.cgImage(fromPNG: data)
+                patternTileVersion &+= 1
                 if patternTile == nil { patternError = "Could not decode the tile" }
+                activeEngineName = try? await client.activeEngine()
             } catch let error as PatternForgeClient.ClientError {
                 patternError = Self.describe(error)
             } catch {
@@ -219,6 +234,19 @@ final class ForgeModel {
             }
             isMakingPattern = false
         }
+    }
+
+    /// Export a solid (un-ghosted) swatch of the current tile in the chosen repeat.
+    func exportRepeatSwatch() {
+        guard let tile = patternTile,
+            let swatch = RepeatComposer.render(
+                tile: tile, type: repeatType, canvasW: 1024, canvasH: 1024,
+                ghostOpacity: 1.0, highlightCenter: false)
+        else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "repeat-swatch.png"
+        if panel.runModal() == .OK, let url = panel.url { ImageBridge.writePNG(swatch, to: url) }
     }
 
     private static func describe(_ error: PatternForgeClient.ClientError) -> String {

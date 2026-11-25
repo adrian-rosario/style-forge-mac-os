@@ -6,6 +6,7 @@ enum CanvasMode: String, CaseIterable, Identifiable {
     case split = "Split"
     case original = "Original"
     case pattern = "Pattern"
+    case repeatDesign = "Repeat"
     var id: String { rawValue }
 }
 
@@ -60,12 +61,24 @@ struct ImageCanvas: View {
                     "No Image", systemImage: "photo",
                     description: Text("Open an image to pixelate, then select a region to tile."))
             }
+        } else if mode == .repeatDesign {
+            if let tile = model.patternTile {
+                RepeatWorkspaceView(
+                    tile: tile, type: model.repeatType, ghostOpacity: model.repeatGhost,
+                    showGuides: model.repeatGuides, version: model.patternTileVersion)
+                    .padding()
+            } else {
+                ContentUnavailableView(
+                    "No Tile Yet", systemImage: "square.grid.3x3",
+                    description: Text("Make a pattern first (Pattern mode), then view its repeat here."))
+            }
         } else if let original = model.sourceImage, let result = model.outputImage {
             switch mode {
             case .result: pixelImage(result)
             case .original: pixelImage(original)
             case .split: BeforeAfterCanvas(original: original, result: result)
             case .pattern: EmptyView()  // handled above
+            case .repeatDesign: EmptyView()  // handled above
             }
         } else if let only = model.outputImage ?? model.sourceImage {
             pixelImage(only)

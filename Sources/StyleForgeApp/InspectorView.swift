@@ -111,10 +111,29 @@ struct InspectorView: View {
                 if let error = model.patternError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
+                if let engine = model.activeEngineName {
+                    Text("Tiled by \(engine)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let tile = model.patternTile {
                     PatternPreviewView(tile: tile)
                         .frame(height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+            }
+
+            if model.patternTile != nil {
+                Section("Repeat") {
+                    Picker("Type", selection: $model.repeatType) {
+                        ForEach(RepeatType.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    Toggle("Show center guide", isOn: $model.repeatGuides)
+                    Slider(value: $model.repeatGhost, in: 0...1)
+                    Text("Neighbor ghosting \(Int(model.repeatGhost * 100))%")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Switch the canvas to Repeat to preview.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Export Swatch", action: model.exportRepeatSwatch)
                 }
             }
         }

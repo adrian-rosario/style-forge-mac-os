@@ -52,6 +52,15 @@ private final class FakeHTTP: HTTPPosting, @unchecked Sendable {
         #expect(body.range(of: png) != nil, "the image bytes must be in the multipart body")
     }
 
+    @Test func parsesActiveEngine() async throws {
+        let json = Data(#"{"active":"sauce-seamless","available":["sauce-seamless","basic-offset"]}"#.utf8)
+        let fake = FakeHTTP(result: response(json, 200))
+        let client = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: fake)
+        let engine = try await client.activeEngine()
+        #expect(engine == "sauce-seamless")
+        #expect(fake.captured?.url?.absoluteString.contains("api/engines") == true)
+    }
+
     @Test func nonSuccessStatusThrows() async {
         let fake = FakeHTTP(result: response(Data(), 500))
         let client = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: fake)

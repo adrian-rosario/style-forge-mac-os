@@ -73,6 +73,19 @@ public struct PatternForgeClient: Sendable {
         return data
     }
 
+    /// Which engine the service will use (GET /api/engines → `active`).
+    public func activeEngine() async throws -> String {
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/engines"))
+        request.httpMethod = "GET"
+        let (data, response) = try await http.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse,
+            !(200...299).contains(httpResponse.statusCode) {
+            throw ClientError.httpStatus(httpResponse.statusCode)
+        }
+        struct EnginesResponse: Decodable { let active: String }
+        return try JSONDecoder().decode(EnginesResponse.self, from: data).active
+    }
+
     /// Build a single-part `multipart/form-data` body carrying the PNG as `image`.
     static func multipartBody(imagePNG: Data, boundary: String) -> Data {
         var body = Data()
