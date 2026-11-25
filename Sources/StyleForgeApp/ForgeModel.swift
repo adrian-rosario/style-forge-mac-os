@@ -19,12 +19,19 @@ final class ForgeModel {
     private(set) var resolvedPalette: Palette?
     private(set) var isRendering = false
 
+    /// Index map of the latest result, for color cycling (M6). Rebuilt each render.
+    private(set) var cycleSource: IndexedImage?
+
     // Inspector settings (plain — the view triggers a render on change).
     var pixelScale = 6
     var paletteOption: PaletteOption = .extract
     var extractColors = 16
     var ditherMode: DitherMode = .floydSteinberg
     var ditherStrength = 1.0
+
+    // Color cycle (M6) — display-only, so these do NOT trigger a re-render.
+    var colorCycleEnabled = false
+    var cycleSpeed = 6.0
 
     private var renderTask: Task<Void, Never>?
     private var cachedSmall: PixelBuffer?
@@ -87,6 +94,7 @@ final class ForgeModel {
             cachedSmall = rendered.small
             cachedScale = settings.pixelScale
             resolvedPalette = rendered.palette
+            cycleSource = rendered.indexed
             outputImage = ImageBridge.cgImage(from: rendered.output)
             isRendering = false
         }
@@ -96,7 +104,7 @@ final class ForgeModel {
     /// downscale when the pixel size hasn't changed. Pure/off-main.
     nonisolated private static func run(
         source: PixelBuffer, settings: PixelArtSettings, cachedSmall: PixelBuffer?
-    ) -> (output: PixelBuffer, small: PixelBuffer, palette: Palette) {
+    ) -> (output: PixelBuffer, small: PixelBuffer, palette: Palette, indexed: IndexedImage) {
         let small = cachedSmall ?? Downscaler.downscale(source, factor: settings.pixelScale)
         let palette: Palette =
             switch settings.paletteMode {
@@ -121,7 +129,8 @@ final class ForgeModel {
                 strength: settings.ditherStrength)
         }
         let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
-        return (output, small, palette)
+        let indexed = PaletteCycle.index(dithered, palette: palette)
+        return (output, small, palette, indexed)
     }
 
     private var currentSettings: PixelArtSettings {

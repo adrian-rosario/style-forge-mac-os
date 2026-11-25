@@ -41,6 +41,15 @@ struct InspectorView: View {
                 }
             }
 
+            Section("Color Cycle") {
+                Toggle("Animate palette", isOn: $model.colorCycleEnabled)
+                if model.colorCycleEnabled {
+                    Slider(value: $model.cycleSpeed, in: 1...30)
+                    Text("\(Int(model.cycleSpeed)) colors/sec")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+
             if let palette = model.resolvedPalette {
                 Section("Palette Colors") {
                     PaletteSwatches(palette: palette)

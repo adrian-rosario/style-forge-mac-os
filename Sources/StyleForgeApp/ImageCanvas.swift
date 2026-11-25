@@ -47,7 +47,10 @@ struct ImageCanvas: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let original = model.sourceImage, let result = model.outputImage {
+        if model.colorCycleEnabled, let source = model.cycleSource {
+            CyclingImageView(source: source, speed: model.cycleSpeed)
+                .padding()
+        } else if let original = model.sourceImage, let result = model.outputImage {
             switch mode {
             case .result: pixelImage(result)
             case .original: pixelImage(original)
