@@ -1,7 +1,6 @@
 # Architecture
 
-> Grows as the project does. For the milestone plan, see
-> [`build-plans/plan.md`](../build-plans/plan.md).
+> Grows as the project does.
 
 ## Layers
 

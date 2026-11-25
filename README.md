@@ -6,7 +6,7 @@ and export. A focused, polished creative tool, built as a clean open-source show
 Apple image processing (Core Image + Metal).
 
 > **Status:** early. Building engine-first — a deterministic, fully-tested CPU pipeline, then the
-> Metal/Core Image real-time path on top. See [build-plans/plan.md](build-plans/plan.md).
+> Metal/Core Image real-time path on top.
 
 ## Architecture
 
@@ -32,8 +32,7 @@ concurrency on.
 
 ## Roadmap
 
-See [build-plans/plan.md](build-plans/plan.md) — scaffold → CPU pixel-art pipeline → SwiftUI app →
-GPU real-time path → palettes & export → polish.
+Scaffold → CPU pixel-art pipeline → SwiftUI app → GPU real-time path → palettes & export → polish.
 
 ## License
 

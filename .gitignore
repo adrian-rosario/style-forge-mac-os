@@ -15,5 +15,6 @@ xcuserdata/
 *.local
 scratch/
 
-# (Uncomment to keep build plans private rather than publishing them)
-# build-plans/
+# Private build plans — not published (ignored by folder and by suffix)
+build-plans/
+*.plan.md
