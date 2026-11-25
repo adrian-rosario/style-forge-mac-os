@@ -1,0 +1,75 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import StyleForgeKit
+import UniformTypeIdentifiers
+
+/// The platform glue between CoreGraphics images and the engine's `PixelBuffer`.
+/// Keeping it in the app means `StyleForgeKit` stays pure and platform-free.
+enum ImageBridge {
+    /// Decode an image file into a `CGImage`.
+    static func loadCGImage(from url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    /// Draw a `CGImage` into an RGBA8 buffer and lift out the RGB pixels.
+    static func pixelBuffer(from image: CGImage) -> PixelBuffer? {
+        let width = image.width, height = image.height
+        guard width > 0, height > 0 else { return nil }
+
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard
+            let context = CGContext(
+                data: &rgba, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        var pixels = [RGBColor]()
+        pixels.reserveCapacity(width * height)
+        for i in 0..<(width * height) {
+            let o = i * 4
+            pixels.append(RGBColor(r: rgba[o], g: rgba[o + 1], b: rgba[o + 2]))
+        }
+        return PixelBuffer(width: width, height: height, pixels: pixels)
+    }
+
+    /// Build an opaque `CGImage` from a `PixelBuffer` (no interpolation — crisp pixels).
+    static func cgImage(from buffer: PixelBuffer) -> CGImage? {
+        let width = buffer.width, height = buffer.height
+        guard width > 0, height > 0 else { return nil }
+
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        for i in 0..<(width * height) {
+            let c = buffer.pixels[i]
+            let o = i * 4
+            rgba[o] = c.r
+            rgba[o + 1] = c.g
+            rgba[o + 2] = c.b
+            rgba[o + 3] = 255
+        }
+
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData) else { return nil }
+        return CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: width * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    /// Write a `CGImage` to disk as a PNG.
+    @discardableResult
+    static func writePNG(_ image: CGImage, to url: URL) -> Bool {
+        guard
+            let dest = CGImageDestinationCreateWithURL(
+                url as CFURL, UTType.png.identifier as CFString, 1, nil)
+        else { return false }
+        CGImageDestinationAddImage(dest, image, nil)
+        return CGImageDestinationFinalize(dest)
+    }
+}

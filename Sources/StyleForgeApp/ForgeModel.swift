@@ -1,0 +1,112 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import Observation
+import StyleForgeKit
+import UniformTypeIdentifiers
+
+/// Owns the loaded image, the inspector settings, and the rendered result. UI
+/// lives on the main actor; the (CPU) render runs on a detached task and swaps
+/// the output in when done. The expensive downscale is cached so palette/dither
+/// tweaks stay fast; a short debounce keeps slider-drags from piling up. Truly
+/// real-time preview is the GPU path (M3).
+@MainActor
+@Observable
+final class ForgeModel {
+    private(set) var source: PixelBuffer?
+    private(set) var sourceImage: CGImage?
+    private(set) var outputImage: CGImage?
+    private(set) var isRendering = false
+
+    // Inspector settings (plain — the view triggers a render on change).
+    var pixelScale = 6
+    var paletteOption: PaletteOption = .extract
+    var extractColors = 16
+    var ditherMode: DitherMode = .floydSteinberg
+    var ditherStrength = 1.0
+    var showOriginal = false
+
+    private var renderTask: Task<Void, Never>?
+    private var cachedSmall: PixelBuffer?
+    private var cachedScale = -1
+
+    var hasImage: Bool { source != nil }
+
+    func openWithPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url { openImage(at: url) }
+    }
+
+    func exportWithPanel() {
+        guard let outputImage else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "pixel-art.png"
+        if panel.runModal() == .OK, let url = panel.url { ImageBridge.writePNG(outputImage, to: url) }
+    }
+
+    func openImage(at url: URL) {
+        guard let cg = ImageBridge.loadCGImage(from: url),
+            let buffer = ImageBridge.pixelBuffer(from: cg)
+        else { return }
+        sourceImage = cg
+        source = buffer
+        cachedSmall = nil
+        cachedScale = -1
+        scheduleRender()
+    }
+
+    func scheduleRender() {
+        guard let source else { return }
+        renderTask?.cancel()
+
+        let settings = currentSettings
+        let cached = (cachedScale == settings.pixelScale) ? cachedSmall : nil
+        isRendering = true
+
+        renderTask = Task {
+            try? await Task.sleep(for: .milliseconds(120))  // debounce rapid changes
+            if Task.isCancelled { return }
+
+            let rendered = await Task.detached(priority: .userInitiated) {
+                Self.run(source: source, settings: settings, cachedSmall: cached)
+            }.value
+            if Task.isCancelled { return }
+
+            cachedSmall = rendered.small
+            cachedScale = settings.pixelScale
+            outputImage = ImageBridge.cgImage(from: rendered.output)
+            isRendering = false
+        }
+    }
+
+    /// The pipeline steps, mirroring `PixelArtPipeline` but reusing a cached
+    /// downscale when the pixel size hasn't changed. Pure/off-main.
+    nonisolated private static func run(
+        source: PixelBuffer, settings: PixelArtSettings, cachedSmall: PixelBuffer?
+    ) -> (output: PixelBuffer, small: PixelBuffer) {
+        let small = cachedSmall ?? Downscaler.downscale(source, factor: settings.pixelScale)
+        let palette: Palette =
+            switch settings.paletteMode {
+            case .fixed(let p): p
+            case .extract(let n): PaletteExtractor.medianCut(small.pixels, colorCount: n)
+            }
+        let dithered = Ditherer.apply(
+            small, palette: palette, mode: settings.ditherMode, strength: settings.ditherStrength)
+        let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
+        return (output, small)
+    }
+
+    private var currentSettings: PixelArtSettings {
+        let mode: PaletteMode =
+            switch paletteOption {
+            case .extract: .extract(colorCount: extractColors)
+            case .fixed(let id, _): .fixed(FixedPalettes.palette(id: id) ?? FixedPalettes.gameBoy)
+            }
+        return PixelArtSettings(
+            pixelScale: pixelScale, paletteMode: mode, ditherMode: ditherMode,
+            ditherStrength: ditherStrength)
+    }
+}
