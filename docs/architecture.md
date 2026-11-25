@@ -27,8 +27,10 @@ and fully unit-tested, and — later — a **GPU path** (Metal `CIKernel`s / Cor
 preview. The CPU path is the test oracle and the export path; the GPU path must match it within a
 tolerance.
 
-## Current state (M0)
+## Current state (M1)
 
-Domain model (`RGBColor`, `Palette`, `PixelArtSettings`, `DitherMode`, `PaletteMode`), the built-in
-palette catalog, color-distance math, and the Bayer-matrix generator — all pure and unit-tested. The
-pipeline steps land in M1.
+The full CPU reference pipeline is in: `PixelBuffer`, box-average `Downscaler`,
+`NearestNeighborScaler`, median-cut `PaletteExtractor`, the `Ditherer` (none / ordered / Floyd–
+Steinberg / Atkinson), and `PixelArtPipeline` that chains them — on top of the M0 model, palette
+catalog, color math, and Bayer matrices. All deterministic and unit-tested. Next: the SwiftUI app
+(M2) to load/display/export, then the GPU path (M3).
