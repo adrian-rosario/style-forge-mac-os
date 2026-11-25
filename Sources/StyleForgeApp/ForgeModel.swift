@@ -16,6 +16,7 @@ final class ForgeModel {
     private(set) var source: PixelBuffer?
     private(set) var sourceImage: CGImage?
     private(set) var outputImage: CGImage?
+    private(set) var resolvedPalette: Palette?
     private(set) var isRendering = false
 
     // Inspector settings (plain — the view triggers a render on change).
@@ -24,7 +25,6 @@ final class ForgeModel {
     var extractColors = 16
     var ditherMode: DitherMode = .floydSteinberg
     var ditherStrength = 1.0
-    var showOriginal = false
 
     private var renderTask: Task<Void, Never>?
     private var cachedSmall: PixelBuffer?
@@ -45,6 +45,15 @@ final class ForgeModel {
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "pixel-art.png"
         if panel.runModal() == .OK, let url = panel.url { ImageBridge.writePNG(outputImage, to: url) }
+    }
+
+    func exportPaletteWithPanel() {
+        guard let resolvedPalette else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "palette.gpl"
+        if panel.runModal() == .OK, let url = panel.url {
+            try? PaletteExport.gpl(resolvedPalette).write(to: url, atomically: true, encoding: .utf8)
+        }
     }
 
     func openImage(at url: URL) {
@@ -77,6 +86,7 @@ final class ForgeModel {
 
             cachedSmall = rendered.small
             cachedScale = settings.pixelScale
+            resolvedPalette = rendered.palette
             outputImage = ImageBridge.cgImage(from: rendered.output)
             isRendering = false
         }
@@ -86,7 +96,7 @@ final class ForgeModel {
     /// downscale when the pixel size hasn't changed. Pure/off-main.
     nonisolated private static func run(
         source: PixelBuffer, settings: PixelArtSettings, cachedSmall: PixelBuffer?
-    ) -> (output: PixelBuffer, small: PixelBuffer) {
+    ) -> (output: PixelBuffer, small: PixelBuffer, palette: Palette) {
         let small = cachedSmall ?? Downscaler.downscale(source, factor: settings.pixelScale)
         let palette: Palette =
             switch settings.paletteMode {
@@ -96,7 +106,7 @@ final class ForgeModel {
         let dithered = Ditherer.apply(
             small, palette: palette, mode: settings.ditherMode, strength: settings.ditherStrength)
         let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
-        return (output, small)
+        return (output, small, palette)
     }
 
     private var currentSettings: PixelArtSettings {

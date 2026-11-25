@@ -43,6 +43,14 @@ struct ContentView: View {
                 }
                 .help("Export the result as PNG")
                 .disabled(model.outputImage == nil)
+
+                Button {
+                    model.exportPaletteWithPanel()
+                } label: {
+                    Label("Export Palette", systemImage: "paintpalette")
+                }
+                .help("Export the palette as a .gpl file")
+                .disabled(model.resolvedPalette == nil)
             }
         }
         .navigationTitle("Style Forge")

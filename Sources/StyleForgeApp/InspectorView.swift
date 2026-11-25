@@ -40,6 +40,12 @@ struct InspectorView: View {
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
+
+            if let palette = model.resolvedPalette {
+                Section("Palette Colors") {
+                    PaletteSwatches(palette: palette)
+                }
+            }
         }
         .formStyle(.grouped)
         .disabled(!model.hasImage)
