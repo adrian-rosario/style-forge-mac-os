@@ -42,17 +42,79 @@ struct InspectorView: View {
             }
 
             Section("Color Cycle") {
-                Toggle("Animate palette", isOn: $model.colorCycleEnabled)
+                Toggle(
+                    "Animate palette",
+                    isOn: Binding(
+                        get: { model.colorCycleEnabled },
+                        set: { model.setCycle(enabled: $0) }))
+
                 if model.colorCycleEnabled {
+                    HStack {
+                        Button(model.cycleRunning ? "Pause" : "Play") {
+                            if model.cycleRunning { model.pauseCycle() } else { model.playCycle() }
+                        }
+                        Spacer()
+                        Button("Export Frame", action: model.exportCycleFrame)
+                    }
+
                     Slider(value: $model.cycleSpeed, in: 1...30)
                     Text("\(Int(model.cycleSpeed)) colors/sec")
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+
+                    if let count = model.resolvedPalette?.colors.count, count > 1 {
+                        let frame = ((model.cycleOffset % count) + count) % count
+                        Slider(
+                            value: Binding(
+                                get: { Double(frame) },
+                                set: { model.pauseCycle(); model.cycleOffset = Int($0) }),
+                            in: 0...Double(count - 1), step: 1)
+                        Text("Frame \(frame + 1) / \(count) — pause, scrub, then Export Frame")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
                 }
             }
 
             if let palette = model.resolvedPalette {
                 Section("Palette Colors") {
                     PaletteSwatches(palette: palette)
+                }
+            }
+
+            Section("Pattern Maker") {
+                TextField("Service URL", text: $model.serviceURLString)
+                    .textFieldStyle(.roundedBorder)
+                Picker("Mode", selection: $model.patternMode) {
+                    Text("Offset").tag("OFFSET")
+                    Text("Mirror").tag("MIRROR")
+                    Text("Edge blend").tag("EDGE_BLEND")
+                }
+                Slider(value: $model.patternBlend, in: 0...1)
+                Text("Blend \(Int(model.patternBlend * 100))%")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+
+                Button(action: model.generatePattern) {
+                    if model.isMakingPattern {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Make Pattern from Selection")
+                    }
+                }
+                .disabled(model.selectedRegion == nil || model.isMakingPattern)
+
+                if let region = model.selectedRegion {
+                    Text("Region \(Int(region.width))×\(Int(region.height)) at (\(Int(region.minX)), \(Int(region.minY)))")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Switch the canvas to Pattern and drag to select.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let error = model.patternError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                if let tile = model.patternTile {
+                    PatternPreviewView(tile: tile)
+                        .frame(height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
             }
         }

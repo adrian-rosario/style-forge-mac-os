@@ -62,6 +62,24 @@ enum ImageBridge {
             provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
+    /// Encode a `CGImage` to PNG `Data` (for uploading to the pattern service).
+    static func pngData(from image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard
+            let dest = CGImageDestinationCreateWithData(
+                data as CFMutableData, UTType.png.identifier as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    /// Decode PNG `Data` (the service's tile response) into a `CGImage`.
+    static func cgImage(fromPNG data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
     /// Write a `CGImage` to disk as a PNG.
     @discardableResult
     static func writePNG(_ image: CGImage, to url: URL) -> Bool {

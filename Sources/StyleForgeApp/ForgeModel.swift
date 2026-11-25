@@ -29,9 +29,22 @@ final class ForgeModel {
     var ditherMode: DitherMode = .floydSteinberg
     var ditherStrength = 1.0
 
-    // Color cycle (M6) — display-only, so these do NOT trigger a re-render.
+    // Color cycle (M6) — a model timer advances the offset, so the user can pause
+    // on a frame, scrub to an exact look, and capture it. Display-only (no re-render).
     var colorCycleEnabled = false
+    var cycleRunning = false
+    var cycleOffset = 0
     var cycleSpeed = 6.0
+    private var cycleTask: Task<Void, Never>?
+
+    // Pattern maker (M7) — calls the pattern-forge service; display-only, no re-render.
+    var serviceURLString = "http://localhost:8080"
+    var patternMode = "OFFSET"
+    var patternBlend = 0.25
+    var selectedRegion: CGRect?  // in output-image pixel coordinates
+    private(set) var patternTile: CGImage?
+    private(set) var isMakingPattern = false
+    private(set) var patternError: String?
 
     private var renderTask: Task<Void, Never>?
     private var cachedSmall: PixelBuffer?
@@ -131,6 +144,89 @@ final class ForgeModel {
         let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
         let indexed = PaletteCycle.index(dithered, palette: palette)
         return (output, small, palette, indexed)
+    }
+
+    // MARK: - Color cycle control
+
+    func setCycle(enabled: Bool) {
+        colorCycleEnabled = enabled
+        if enabled { playCycle() } else { stopCycle() }
+    }
+
+    /// Start (or resume) advancing the palette offset at the chosen speed.
+    func playCycle() {
+        cycleRunning = true
+        cycleTask?.cancel()
+        cycleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let interval = max(0.02, 1.0 / max(1.0, self.cycleSpeed))
+                try? await Task.sleep(for: .seconds(interval))
+                if Task.isCancelled { return }
+                self.cycleOffset &+= 1
+            }
+        }
+    }
+
+    /// Freeze on the current frame (keeps the offset so the user can scrub/export).
+    func pauseCycle() {
+        cycleRunning = false
+        cycleTask?.cancel()
+        cycleTask = nil
+    }
+
+    func stopCycle() { pauseCycle() }
+
+    /// Export the currently displayed cycled frame as a full-size PNG.
+    func exportCycleFrame() {
+        guard let source = cycleSource else { return }
+        let frame = NearestNeighborScaler.upscale(
+            PaletteCycle.recolor(source, offset: cycleOffset), factor: pixelScale)
+        guard let cg = ImageBridge.cgImage(from: frame) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "pixel-art-cycle.png"
+        if panel.runModal() == .OK, let url = panel.url { ImageBridge.writePNG(cg, to: url) }
+    }
+
+    /// Send the current result + selected region to the pattern-forge service and
+    /// show the returned seamless tile. Pixelation is local; tiling is the service.
+    func generatePattern() {
+        guard let outputImage, let region = selectedRegion else { return }
+        let w = Int(region.size.width), h = Int(region.size.height)
+        guard w > 0, h > 0 else { return }
+        guard let url = URL(string: serviceURLString), let png = ImageBridge.pngData(from: outputImage)
+        else {
+            patternError = "Invalid service URL or image"
+            return
+        }
+        let x = Int(region.origin.x), y = Int(region.origin.y)
+        let client = PatternForgeClient(baseURL: url)
+        let options = PatternForgeClient.Options(mode: patternMode, blend: patternBlend)
+
+        isMakingPattern = true
+        patternError = nil
+        Task {
+            do {
+                let data = try await client.makeTile(
+                    imagePNG: png, x: x, y: y, width: w, height: h, options: options)
+                patternTile = ImageBridge.cgImage(fromPNG: data)
+                if patternTile == nil { patternError = "Could not decode the tile" }
+            } catch let error as PatternForgeClient.ClientError {
+                patternError = Self.describe(error)
+            } catch {
+                patternError = error.localizedDescription
+            }
+            isMakingPattern = false
+        }
+    }
+
+    private static func describe(_ error: PatternForgeClient.ClientError) -> String {
+        switch error {
+        case .badURL: "Invalid service URL"
+        case .httpStatus(let code): "Service returned HTTP \(code)"
+        case .emptyResponse: "Service returned no data"
+        }
     }
 
     private var currentSettings: PixelArtSettings {

@@ -5,6 +5,7 @@ enum CanvasMode: String, CaseIterable, Identifiable {
     case result = "Result"
     case split = "Split"
     case original = "Original"
+    case pattern = "Pattern"
     var id: String { rawValue }
 }
 
@@ -48,13 +49,23 @@ struct ImageCanvas: View {
 
     @ViewBuilder private var content: some View {
         if model.colorCycleEnabled, let source = model.cycleSource {
-            CyclingImageView(source: source, speed: model.cycleSpeed)
+            CyclingImageView(source: source, offset: model.cycleOffset)
                 .padding()
+        } else if mode == .pattern {
+            if let result = model.outputImage {
+                RegionSelectCanvas(image: result, selection: $model.selectedRegion)
+                    .padding()
+            } else {
+                ContentUnavailableView(
+                    "No Image", systemImage: "photo",
+                    description: Text("Open an image to pixelate, then select a region to tile."))
+            }
         } else if let original = model.sourceImage, let result = model.outputImage {
             switch mode {
             case .result: pixelImage(result)
             case .original: pixelImage(original)
             case .split: BeforeAfterCanvas(original: original, result: result)
+            case .pattern: EmptyView()  // handled above
             }
         } else if let only = model.outputImage ?? model.sourceImage {
             pixelImage(only)
