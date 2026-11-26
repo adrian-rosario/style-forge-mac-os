@@ -6,7 +6,9 @@ public enum ZoomMath {
     public static let maxScale = 32.0
 
     /// Clamp a zoom scale to the allowed range.
-    public static func clampScale(_ scale: Double, min minV: Double = minScale, max maxV: Double = maxScale) -> Double {
+    public static func clampScale(
+        _ scale: Double, min minV: Double = minScale, max maxV: Double = maxScale
+    ) -> Double {
         Swift.min(maxV, Swift.max(minV, scale))
     }
 }

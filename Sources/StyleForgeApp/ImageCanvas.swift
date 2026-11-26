@@ -65,8 +65,9 @@ struct ImageCanvas: View {
             if let tile = model.patternTile {
                 RepeatWorkspaceView(
                     tile: tile, type: model.repeatType, ghostOpacity: model.repeatGhost,
-                    showGuides: model.repeatGuides, version: model.patternTileVersion)
-                    .padding()
+                    showGuides: model.repeatGuides, version: model.patternTileVersion
+                )
+                .padding()
             } else {
                 ContentUnavailableView(
                     "No Tile Yet", systemImage: "square.grid.3x3",

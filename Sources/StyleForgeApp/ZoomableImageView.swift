@@ -42,9 +42,19 @@ struct ZoomableImageView: View {
             .contentShape(Rectangle())
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 4) {
-                    Button { zoom(by: 1 / 1.6) } label: { Image(systemName: "minus.magnifyingglass") }
-                    Button(action: reset) { Image(systemName: "arrow.up.left.and.down.right.magnifyingglass") }
-                    Button { zoom(by: 1.6) } label: { Image(systemName: "plus.magnifyingglass") }
+                    Button {
+                        zoom(by: 1 / 1.6)
+                    } label: {
+                        Image(systemName: "minus.magnifyingglass")
+                    }
+                    Button(action: reset) {
+                        Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
+                    }
+                    Button {
+                        zoom(by: 1.6)
+                    } label: {
+                        Image(systemName: "plus.magnifyingglass")
+                    }
                     Text("\(Int(scale))×").font(.caption).monospacedDigit().frame(width: 28)
                 }
                 .buttonStyle(.bordered)

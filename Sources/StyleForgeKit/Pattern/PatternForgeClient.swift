@@ -1,7 +1,7 @@
 import Foundation
 
 #if canImport(FoundationNetworking)
-    import FoundationNetworking
+import FoundationNetworking
 #endif
 
 /// The one HTTP operation the pattern maker needs, abstracted so the request
@@ -74,7 +74,8 @@ public struct PatternForgeClient: Sendable {
 
         let (data, response) = try await http.data(for: request)
         if let httpResponse = response as? HTTPURLResponse,
-            !(200...299).contains(httpResponse.statusCode) {
+            !(200...299).contains(httpResponse.statusCode)
+        {
             throw ClientError.httpStatus(httpResponse.statusCode)
         }
         guard !data.isEmpty else { throw ClientError.emptyResponse }
@@ -87,7 +88,8 @@ public struct PatternForgeClient: Sendable {
         request.httpMethod = "GET"
         let (data, response) = try await http.data(for: request)
         if let httpResponse = response as? HTTPURLResponse,
-            !(200...299).contains(httpResponse.statusCode) {
+            !(200...299).contains(httpResponse.statusCode)
+        {
             throw ClientError.httpStatus(httpResponse.statusCode)
         }
         struct EnginesResponse: Decodable { let active: String }

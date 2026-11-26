@@ -1,11 +1,11 @@
 import Foundation
 import Testing
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
 @testable import StyleForgeKit
+
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 private final class FakeHTTP: HTTPPosting, @unchecked Sendable {
     var captured: URLRequest?
@@ -20,9 +20,12 @@ private final class FakeHTTP: HTTPPosting, @unchecked Sendable {
 @Suite struct PatternForgeClientTests {
 
     private func response(_ data: Data, _ status: Int) -> (Data, URLResponse) {
-        (data, HTTPURLResponse(
-            url: URL(string: "http://localhost:8080")!, statusCode: status,
-            httpVersion: nil, headerFields: nil)!)
+        (
+            data,
+            HTTPURLResponse(
+                url: URL(string: "http://localhost:8080")!, statusCode: status,
+                httpVersion: nil, headerFields: nil)!
+        )
     }
 
     @Test func buildsRegionQueryAndMultipartBody() async throws {

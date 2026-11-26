@@ -140,7 +140,8 @@ final class ForgeModel {
         // dithering is CPU-only (the GPU kernel works in sRGB), so it routes there.
         let dithered: PixelBuffer
         switch settings.ditherMode {
-        case .none, .ordered where !settings.gammaCorrect:
+        case .none,
+            .ordered where !settings.gammaCorrect:
             dithered =
                 MetalPixelArtRenderer.shared?.render(
                     small, palette: palette, ordered: settings.ditherMode == .ordered,

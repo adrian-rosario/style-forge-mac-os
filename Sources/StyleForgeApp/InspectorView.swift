@@ -70,7 +70,9 @@ struct InspectorView: View {
                         Slider(
                             value: Binding(
                                 get: { Double(frame) },
-                                set: { model.pauseCycle(); model.cycleOffset = Int($0) }),
+                                set: {
+                                    model.pauseCycle(); model.cycleOffset = Int($0)
+                                }),
                             in: 0...Double(count - 1), step: 1)
                         Text("Frame \(frame + 1) / \(count) — pause, scrub, then Export Frame")
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -120,8 +122,10 @@ struct InspectorView: View {
                 .disabled(model.selectedRegion == nil || model.isMakingPattern)
 
                 if let region = model.selectedRegion {
-                    Text("Region \(Int(region.width))×\(Int(region.height)) at (\(Int(region.minX)), \(Int(region.minY)))")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(
+                        "Region \(Int(region.width))×\(Int(region.height)) at (\(Int(region.minX)), \(Int(region.minY)))"
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Switch the canvas to Pattern and drag to select.")
                         .font(.caption).foregroundStyle(.secondary)
