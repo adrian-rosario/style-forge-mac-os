@@ -19,9 +19,13 @@ public struct PatternForgeClient: Sendable {
     public struct Options: Sendable {
         public var mode: String
         public var blend: Double
-        public init(mode: String = "OFFSET", blend: Double = 0.25) {
+        /// Optional wallpaper group (e.g. "p4m"); when set, the service routes to
+        /// the symmetry engine instead of a seam engine.
+        public var group: String?
+        public init(mode: String = "OFFSET", blend: Double = 0.25, group: String? = nil) {
             self.mode = mode
             self.blend = blend
+            self.group = group
         }
     }
 
@@ -47,7 +51,7 @@ public struct PatternForgeClient: Sendable {
             var comps = URLComponents(
                 url: baseURL.appendingPathComponent("api/patterns"), resolvingAgainstBaseURL: false)
         else { throw ClientError.badURL }
-        comps.queryItems = [
+        var items: [URLQueryItem] = [
             .init(name: "x", value: String(x)),
             .init(name: "y", value: String(y)),
             .init(name: "w", value: String(width)),
@@ -55,6 +59,10 @@ public struct PatternForgeClient: Sendable {
             .init(name: "mode", value: options.mode),
             .init(name: "blend", value: String(options.blend)),
         ]
+        if let group = options.group, !group.isEmpty {
+            items.append(.init(name: "group", value: group))
+        }
+        comps.queryItems = items
         guard let url = comps.url else { throw ClientError.badURL }
 
         let boundary = "Boundary-\(UUID().uuidString)"

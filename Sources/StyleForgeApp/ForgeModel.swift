@@ -43,6 +43,7 @@ final class ForgeModel {
     var serviceURLString = "http://localhost:8080"
     var patternMode = "OFFSET"
     var patternBlend = 0.25
+    var patternGroup = ""  // "" = none; else p1/p2/pm/pmm/p4/p4m (needs the pro engine)
     var selectedRegion: CGRect?  // in output-image pixel coordinates
     private(set) var patternTile: CGImage?
     private(set) var patternTileVersion = 0
@@ -242,7 +243,8 @@ final class ForgeModel {
             return
         }
         let client = PatternForgeClient(baseURL: url)
-        let options = PatternForgeClient.Options(mode: patternMode, blend: patternBlend)
+        let options = PatternForgeClient.Options(
+            mode: patternMode, blend: patternBlend, group: patternGroup.isEmpty ? nil : patternGroup)
 
         isMakingPattern = true
         patternError = nil

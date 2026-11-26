@@ -96,6 +96,20 @@ struct InspectorView: View {
                 Text("Blend \(Int(model.patternBlend * 100))%")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
 
+                Picker("Repeat group", selection: $model.patternGroup) {
+                    Text("None (seamless)").tag("")
+                    Text("p1").tag("p1")
+                    Text("p2").tag("p2")
+                    Text("pm").tag("pm")
+                    Text("pmm").tag("pmm")
+                    Text("p4").tag("p4")
+                    Text("p4m").tag("p4m")
+                }
+                if !model.patternGroup.isEmpty {
+                    Text("Wallpaper tiling — needs the pro engine running.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 Button(action: model.generatePattern) {
                     if model.isMakingPattern {
                         ProgressView().controlSize(.small)

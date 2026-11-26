@@ -52,6 +52,21 @@ private final class FakeHTTP: HTTPPosting, @unchecked Sendable {
         #expect(body.range(of: png) != nil, "the image bytes must be in the multipart body")
     }
 
+    @Test func appendsGroupOnlyWhenSet() async throws {
+        let withGroup = FakeHTTP(result: response(Data([1]), 200))
+        let client1 = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: withGroup)
+        _ = try await client1.makeTile(
+            imagePNG: Data([1]), x: 0, y: 0, width: 8, height: 8,
+            options: .init(mode: "OFFSET", blend: 0.25, group: "p4m"))
+        #expect(withGroup.captured?.url?.absoluteString.contains("group=p4m") == true)
+
+        let noGroup = FakeHTTP(result: response(Data([1]), 200))
+        let client2 = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: noGroup)
+        _ = try await client2.makeTile(
+            imagePNG: Data([1]), x: 0, y: 0, width: 8, height: 8, options: .init())
+        #expect(noGroup.captured?.url?.absoluteString.contains("group=") == false)
+    }
+
     @Test func parsesActiveEngine() async throws {
         let json = Data(#"{"active":"sauce-seamless","available":["sauce-seamless","basic-offset"]}"#.utf8)
         let fake = FakeHTTP(result: response(json, 200))
