@@ -80,6 +80,32 @@ enum ImageBridge {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
+    /// Write frames as a looping animated GIF with a fixed per-frame delay.
+    @discardableResult
+    static func writeAnimatedGIF(frames: [CGImage], frameDelay: Double, to url: URL) -> Bool {
+        guard frames.count >= 2 else { return false }
+        guard
+            let dest = CGImageDestinationCreateWithURL(
+                url as CFURL, UTType.gif.identifier as CFString, frames.count, nil)
+        else { return false }
+
+        let fileProps: [CFString: Any] = [
+            kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]  // 0 = loop forever
+        ]
+        CGImageDestinationSetProperties(dest, fileProps as CFDictionary)
+
+        let frameProps: [CFString: Any] = [
+            kCGImagePropertyGIFDictionary: [
+                kCGImagePropertyGIFDelayTime: max(0.02, frameDelay),
+                kCGImagePropertyGIFUnclampedDelayTime: max(0.02, frameDelay),
+            ]
+        ]
+        for frame in frames {
+            CGImageDestinationAddImage(dest, frame, frameProps as CFDictionary)
+        }
+        return CGImageDestinationFinalize(dest)
+    }
+
     /// Write a `CGImage` to disk as a PNG.
     @discardableResult
     static func writePNG(_ image: CGImage, to url: URL) -> Bool {

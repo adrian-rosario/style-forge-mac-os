@@ -16,16 +16,21 @@ public struct PixelArtSettings: Sendable, Equatable {
     /// Dither intensity, 0 (off) ... 1 (full).
     public var ditherStrength: Double
 
+    /// Dither in linear light rather than sRGB bytes (more color-accurate).
+    public var gammaCorrect: Bool
+
     public init(
         pixelScale: Int = 6,
         paletteMode: PaletteMode = .extract(colorCount: 16),
         ditherMode: DitherMode = .floydSteinberg,
-        ditherStrength: Double = 1.0
+        ditherStrength: Double = 1.0,
+        gammaCorrect: Bool = false
     ) {
         self.pixelScale = max(1, pixelScale)
         self.paletteMode = paletteMode
         self.ditherMode = ditherMode
         self.ditherStrength = min(max(ditherStrength, 0), 1)
+        self.gammaCorrect = gammaCorrect
     }
 
     public static let `default` = PixelArtSettings()

@@ -8,7 +8,8 @@ public enum PixelArtPipeline {
         let small = Downscaler.downscale(image, factor: settings.pixelScale)
         let palette = resolvePalette(settings.paletteMode, from: small)
         let dithered = Ditherer.apply(
-            small, palette: palette, mode: settings.ditherMode, strength: settings.ditherStrength)
+            small, palette: palette, mode: settings.ditherMode, strength: settings.ditherStrength,
+            gammaCorrect: settings.gammaCorrect)
         return NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
     }
 

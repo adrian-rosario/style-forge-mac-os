@@ -74,8 +74,8 @@ struct ImageCanvas: View {
             }
         } else if let original = model.sourceImage, let result = model.outputImage {
             switch mode {
-            case .result: pixelImage(result)
-            case .original: pixelImage(original)
+            case .result: ZoomableImageView(image: result).padding()
+            case .original: ZoomableImageView(image: original).padding()
             case .split: BeforeAfterCanvas(original: original, result: result)
             case .pattern: EmptyView()  // handled above
             case .repeatDesign: EmptyView()  // handled above

@@ -39,6 +39,9 @@ struct InspectorView: View {
                     Text("Strength \(Int(model.ditherStrength * 100))%")
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
+                Toggle("Gamma-correct", isOn: $model.gammaCorrect)
+                Text("Dither in linear light (more color-accurate)")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Color Cycle") {
@@ -55,6 +58,7 @@ struct InspectorView: View {
                         }
                         Spacer()
                         Button("Export Frame", action: model.exportCycleFrame)
+                        Button("Export GIF", action: model.exportCycleGIF)
                     }
 
                     Slider(value: $model.cycleSpeed, in: 1...30)

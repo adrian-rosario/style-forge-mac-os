@@ -19,6 +19,7 @@ struct ContentView: View {
         .onChange(of: model.extractColors) { _, _ in model.scheduleRender() }
         .onChange(of: model.ditherMode) { _, _ in model.scheduleRender() }
         .onChange(of: model.ditherStrength) { _, _ in model.scheduleRender() }
+        .onChange(of: model.gammaCorrect) { _, _ in model.scheduleRender() }
         .toolbar {
             ToolbarItemGroup {
                 Button {

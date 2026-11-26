@@ -29,6 +29,7 @@ final class ForgeModel {
     var extractColors = 16
     var ditherMode: DitherMode = .floydSteinberg
     var ditherStrength = 1.0
+    var gammaCorrect = false
 
     // Color cycle (M6) — a model timer advances the offset, so the user can pause
     // on a frame, scrub to an exact look, and capture it. Display-only (no re-render).
@@ -134,21 +135,22 @@ final class ForgeModel {
             case .extract(let n): PaletteExtractor.medianCut(small.pixels, colorCount: n)
             }
         // GPU for the parallelizable modes (none/ordered), with a CPU fallback;
-        // error-diffusion is sequential, so it stays on the CPU.
+        // error-diffusion is sequential, so it stays on the CPU. Gamma-correct
+        // dithering is CPU-only (the GPU kernel works in sRGB), so it routes there.
         let dithered: PixelBuffer
         switch settings.ditherMode {
-        case .none, .ordered:
+        case .none, .ordered where !settings.gammaCorrect:
             dithered =
                 MetalPixelArtRenderer.shared?.render(
                     small, palette: palette, ordered: settings.ditherMode == .ordered,
                     strength: settings.ditherStrength)
                 ?? Ditherer.apply(
                     small, palette: palette, mode: settings.ditherMode,
-                    strength: settings.ditherStrength)
-        case .floydSteinberg, .atkinson:
+                    strength: settings.ditherStrength, gammaCorrect: settings.gammaCorrect)
+        default:
             dithered = Ditherer.apply(
                 small, palette: palette, mode: settings.ditherMode,
-                strength: settings.ditherStrength)
+                strength: settings.ditherStrength, gammaCorrect: settings.gammaCorrect)
         }
         let output = NearestNeighborScaler.upscale(dithered, factor: settings.pixelScale)
         let indexed = PaletteCycle.index(dithered, palette: palette)
@@ -196,6 +198,31 @@ final class ForgeModel {
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "pixel-art-cycle.png"
         if panel.runModal() == .OK, let url = panel.url { ImageBridge.writePNG(cg, to: url) }
+    }
+
+    /// Export the full color cycle as a looping animated GIF (one frame per palette
+    /// color, at the chosen speed).
+    func exportCycleGIF() {
+        guard let source = cycleSource else { return }
+        let frameCount = source.palette.colors.count
+        guard frameCount >= 2 else { return }
+
+        var frames: [CGImage] = []
+        frames.reserveCapacity(frameCount)
+        for offset in 0..<frameCount {
+            let full = NearestNeighborScaler.upscale(
+                PaletteCycle.recolor(source, offset: offset), factor: pixelScale)
+            if let cg = ImageBridge.cgImage(from: full) { frames.append(cg) }
+        }
+        guard frames.count >= 2 else { return }
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.gif]
+        panel.nameFieldStringValue = "pixel-art-cycle.gif"
+        if panel.runModal() == .OK, let url = panel.url {
+            ImageBridge.writeAnimatedGIF(
+                frames: frames, frameDelay: 1.0 / max(1.0, cycleSpeed), to: url)
+        }
     }
 
     /// Send the current result + selected region to the pattern-forge service and
@@ -265,6 +292,6 @@ final class ForgeModel {
             }
         return PixelArtSettings(
             pixelScale: pixelScale, paletteMode: mode, ditherMode: ditherMode,
-            ditherStrength: ditherStrength)
+            ditherStrength: ditherStrength, gammaCorrect: gammaCorrect)
     }
 }

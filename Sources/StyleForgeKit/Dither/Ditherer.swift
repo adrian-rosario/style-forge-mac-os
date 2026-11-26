@@ -4,15 +4,111 @@ import Foundation
 /// across a small palette. Every output pixel is a palette color.
 public enum Ditherer {
     public static func apply(
-        _ image: PixelBuffer, palette: Palette, mode: DitherMode, strength: Double
+        _ image: PixelBuffer, palette: Palette, mode: DitherMode, strength: Double,
+        gammaCorrect: Bool = false
     ) -> PixelBuffer {
         guard !palette.colors.isEmpty, image.width > 0, image.height > 0 else { return image }
+        if gammaCorrect {
+            switch mode {
+            case .none: return snapLinear(image, palette)
+            case .ordered: return orderedLinear(image, palette, strength: strength)
+            case .floydSteinberg: return diffuseLinear(image, palette, .floydSteinberg, strength: strength)
+            case .atkinson: return diffuseLinear(image, palette, .atkinson, strength: strength)
+            }
+        }
         switch mode {
         case .none: return snap(image, palette)
         case .ordered: return ordered(image, palette, strength: strength)
         case .floydSteinberg: return diffuse(image, palette, .floydSteinberg, strength: strength)
         case .atkinson: return diffuse(image, palette, .atkinson, strength: strength)
         }
+    }
+
+    // MARK: - Gamma-correct (linear-light) variants
+
+    /// Palette colors pre-converted to linear, for nearest-in-linear selection.
+    private static func linearPalette(_ palette: Palette) -> [(r: Double, g: Double, b: Double)] {
+        palette.colors.map { (Gamma.toLinear($0.r), Gamma.toLinear($0.g), Gamma.toLinear($0.b)) }
+    }
+
+    private static func nearestLinear(
+        _ r: Double, _ g: Double, _ b: Double, _ lp: [(r: Double, g: Double, b: Double)]
+    ) -> Int {
+        var best = 0
+        var bestDist = Double.greatestFiniteMagnitude
+        for i in lp.indices {
+            let dr = r - lp[i].r, dg = g - lp[i].g, db = b - lp[i].b
+            let d = dr * dr + dg * dg + db * db
+            if d < bestDist {
+                bestDist = d
+                best = i
+            }
+        }
+        return best
+    }
+
+    private static func snapLinear(_ image: PixelBuffer, _ palette: Palette) -> PixelBuffer {
+        let lp = linearPalette(palette)
+        var out = image.pixels
+        for i in out.indices {
+            let c = image.pixels[i]
+            let idx = nearestLinear(Gamma.toLinear(c.r), Gamma.toLinear(c.g), Gamma.toLinear(c.b), lp)
+            out[i] = palette.colors[idx]
+        }
+        return PixelBuffer(width: image.width, height: image.height, pixels: out)
+    }
+
+    private static func orderedLinear(
+        _ image: PixelBuffer, _ palette: Palette, strength: Double
+    ) -> PixelBuffer {
+        let order = 4
+        let thresholds = BayerMatrix.thresholds(order: order)
+        let spread = 0.188 * strength  // ~48/255, in linear units
+        let lp = linearPalette(palette)
+        var out = image.pixels
+        for y in 0..<image.height {
+            for x in 0..<image.width {
+                let offset = (thresholds[y % order][x % order] - 0.5) * spread
+                let c = image[x, y]
+                let idx = nearestLinear(
+                    Gamma.toLinear(c.r) + offset, Gamma.toLinear(c.g) + offset,
+                    Gamma.toLinear(c.b) + offset, lp)
+                out[y * image.width + x] = palette.colors[idx]
+            }
+        }
+        return PixelBuffer(width: image.width, height: image.height, pixels: out)
+    }
+
+    private static func diffuseLinear(
+        _ image: PixelBuffer, _ palette: Palette, _ kernel: ErrorDiffusionKernel, strength: Double
+    ) -> PixelBuffer {
+        let w = image.width, h = image.height
+        let lp = linearPalette(palette)
+        var rf = image.pixels.map { Gamma.toLinear($0.r) }
+        var gf = image.pixels.map { Gamma.toLinear($0.g) }
+        var bf = image.pixels.map { Gamma.toLinear($0.b) }
+        var out = image.pixels
+
+        for y in 0..<h {
+            for x in 0..<w {
+                let idx = y * w + x
+                let i = nearestLinear(rf[idx], gf[idx], bf[idx], lp)
+                out[idx] = palette.colors[i]
+
+                let er = (rf[idx] - lp[i].r) * strength
+                let eg = (gf[idx] - lp[i].g) * strength
+                let eb = (bf[idx] - lp[i].b) * strength
+                for n in kernel.weights {
+                    let nx = x + n.dx, ny = y + n.dy
+                    guard nx >= 0, nx < w, ny >= 0, ny < h else { continue }
+                    let nIdx = ny * w + nx
+                    rf[nIdx] += er * n.weight
+                    gf[nIdx] += eg * n.weight
+                    bf[nIdx] += eb * n.weight
+                }
+            }
+        }
+        return PixelBuffer(width: w, height: h, pixels: out)
     }
 
     // MARK: - Modes
