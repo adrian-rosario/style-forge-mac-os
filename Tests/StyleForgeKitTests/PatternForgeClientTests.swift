@@ -79,6 +79,20 @@ private final class FakeHTTP: HTTPPosting, @unchecked Sendable {
         #expect(fake.captured?.url?.absoluteString.contains("api/engines") == true)
     }
 
+    @Test func generateBuildsQueryFromOptions() async throws {
+        let fake = FakeHTTP(result: response(Data([7]), 200))
+        let client = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: fake)
+        let out = try await client.generate(
+            width: 256, height: 256, options: ["type": "interlace", "period": "48"])
+        #expect(out == Data([7]))
+        let url = try #require(fake.captured?.url?.absoluteString)
+        #expect(url.contains("api/generate"))
+        #expect(url.contains("w=256"))
+        #expect(url.contains("type=interlace"))
+        #expect(url.contains("period=48"))
+        #expect(fake.captured?.httpMethod == "GET")
+    }
+
     @Test func nonSuccessStatusThrows() async {
         let fake = FakeHTTP(result: response(Data(), 500))
         let client = PatternForgeClient(baseURL: URL(string: "http://localhost:8080")!, http: fake)

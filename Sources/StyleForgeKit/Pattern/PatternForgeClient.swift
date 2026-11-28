@@ -82,6 +82,35 @@ public struct PatternForgeClient: Sendable {
         return data
     }
 
+    /// Synthesize a pattern from parameters only (the pure generators: interlace, knot).
+    /// GET /api/generate?w=&h=&<options> → PNG bytes.
+    public func generate(width: Int, height: Int, options: [String: String]) async throws -> Data {
+        guard
+            var comps = URLComponents(
+                url: baseURL.appendingPathComponent("api/generate"), resolvingAgainstBaseURL: false)
+        else { throw ClientError.badURL }
+        var items: [URLQueryItem] = [
+            .init(name: "w", value: String(width)),
+            .init(name: "h", value: String(height)),
+        ]
+        for (key, value) in options.sorted(by: { $0.key < $1.key }) {
+            items.append(.init(name: key, value: value))
+        }
+        comps.queryItems = items
+        guard let url = comps.url else { throw ClientError.badURL }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        let (data, response) = try await http.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse,
+            !(200...299).contains(httpResponse.statusCode)
+        {
+            throw ClientError.httpStatus(httpResponse.statusCode)
+        }
+        guard !data.isEmpty else { throw ClientError.emptyResponse }
+        return data
+    }
+
     /// Which engine the service will use (GET /api/engines → `active`).
     public func activeEngine() async throws -> String {
         var request = URLRequest(url: baseURL.appendingPathComponent("api/engines"))
