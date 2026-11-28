@@ -5,9 +5,18 @@ import SwiftUI
 struct InspectorView: View {
     @Bindable var model: ForgeModel
 
+    // Collapsible sections — the basics open, the rest tucked away to tame the scroll.
+    @State private var showPixel = true
+    @State private var showPalette = true
+    @State private var showDither = true
+    @State private var showCycle = false
+    @State private var showColors = false
+    @State private var showPattern = false
+    @State private var showRepeat = false
+
     var body: some View {
         Form {
-            Section("Pixel Size") {
+            DisclosureGroup("Pixel Size", isExpanded: $showPixel) {
                 Slider(
                     value: Binding(
                         get: { Double(model.pixelScale) },
@@ -17,7 +26,7 @@ struct InspectorView: View {
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
 
-            Section("Palette") {
+            DisclosureGroup("Palette", isExpanded: $showPalette) {
                 Picker("Palette", selection: $model.paletteOption) {
                     ForEach(PaletteOption.all) { option in
                         Text(option.label).tag(option)
@@ -28,7 +37,7 @@ struct InspectorView: View {
                 }
             }
 
-            Section("Dither") {
+            DisclosureGroup("Dither", isExpanded: $showDither) {
                 Picker("Mode", selection: $model.ditherMode) {
                     ForEach(DitherMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
@@ -44,7 +53,7 @@ struct InspectorView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("Color Cycle") {
+            DisclosureGroup("Color Cycle", isExpanded: $showCycle) {
                 Toggle(
                     "Animate palette",
                     isOn: Binding(
@@ -81,12 +90,12 @@ struct InspectorView: View {
             }
 
             if let palette = model.resolvedPalette {
-                Section("Palette Colors") {
+                DisclosureGroup("Palette Colors", isExpanded: $showColors) {
                     PaletteSwatches(palette: palette)
                 }
             }
 
-            Section("Pattern Maker") {
+            DisclosureGroup("Pattern Maker", isExpanded: $showPattern) {
                 TextField("Service URL", text: $model.serviceURLString)
                     .textFieldStyle(.roundedBorder)
                 Picker("Mode", selection: $model.patternMode) {
@@ -145,7 +154,7 @@ struct InspectorView: View {
             }
 
             if model.patternTile != nil {
-                Section("Repeat") {
+                DisclosureGroup("Repeat", isExpanded: $showRepeat) {
                     Picker("Type", selection: $model.repeatType) {
                         ForEach(RepeatType.allCases) { Text($0.displayName).tag($0) }
                     }

@@ -10,7 +10,13 @@ struct GenerateView: View {
     var body: some View {
         HSplitView {
             ZStack {
-                if let image = model.image {
+                if model.repeatEnabled, let image = model.image {
+                    RepeatWorkspaceView(
+                        tile: image, type: model.repeatType, ghostOpacity: 1.0, showGuides: false,
+                        version: model.imageVersion, canvasSize: model.canvas
+                    )
+                    .padding()
+                } else if let image = model.image {
                     Image(decorative: image, scale: 1.0)
                         .resizable()
                         .interpolation(.none)
@@ -33,19 +39,71 @@ struct GenerateView: View {
                     Picker("Type", selection: $model.kind) {
                         ForEach(GenerateModel.Kind.allCases) { Text($0.displayName).tag($0) }
                     }
+                    if model.kind == .geo {
+                        Picker("Style", selection: $model.geoStyle) {
+                            ForEach(GenerateModel.geoStyles, id: \.self) { Text($0.capitalized).tag($0) }
+                        }
+                    }
+                    if model.kind == .frieze {
+                        Picker("Group", selection: $model.friezeGroup) {
+                            ForEach(GenerateModel.friezeGroups, id: \.self) { Text($0).tag($0) }
+                        }
+                    }
+                    if model.kind == .rosette {
+                        sliderRow("Folds", $model.folds, 3...16)
+                        Toggle("Mirror", isOn: $model.rosetteMirror)
+                    }
+                    if model.kind == .field {
+                        Picker("Motif", selection: $model.fieldMotif) {
+                            ForEach(GenerateModel.fieldMotifs, id: \.self) { Text($0.capitalized).tag($0) }
+                        }
+                    }
+                    if model.kind == .knot {
+                        Toggle("Outline (drawn)", isOn: $model.knotOutline)
+                    }
+                    sliderRow("Size", $model.size, 128...512)
                 }
-                Section("Strands") {
-                    sliderRow("Period", $model.period, 16...128)
-                    sliderRow("Core", $model.core, 4...64)
-                    sliderRow("Casing", $model.casing, 0...20)
+
+                switch model.kind {
+                case .interlace, .knot:
+                    Section("Strands") {
+                        sliderRow("Period", $model.period, 16...128)
+                        sliderRow("Core", $model.core, 4...64)
+                        sliderRow("Casing", $model.casing, 0...20)
+                    }
+                    if model.kind == .knot {
+                        Section("Knot") {
+                            sliderRow("Padding", $model.pad, 0...80)
+                            TextField("Breaks (px,py,H; …)", text: $model.breaks)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                case .geo, .fret:
+                    Section("Shape") {
+                        sliderRow("Period", $model.period, 16...128)
+                        sliderRow("Thickness", $model.thickness, 2...40)
+                    }
+                case .frieze:
+                    Section("Shape") {
+                        sliderRow("Period", $model.period, 16...128)
+                    }
+                case .field:
+                    Section("Shape") {
+                        sliderRow("Cell size", $model.cell, 4...24)
+                    }
+                case .rosette:
+                    EmptyView()  // folds/mirror live in the Pattern section
                 }
-                if model.kind == .knot {
-                    Section("Knot") {
-                        sliderRow("Padding", $model.pad, 0...80)
-                        TextField("Breaks (px,py,H; …)", text: $model.breaks)
-                            .textFieldStyle(.roundedBorder)
+                Section("Repeat") {
+                    Toggle("Tile this pattern", isOn: $model.repeatEnabled)
+                    if model.repeatEnabled {
+                        Picker("Layout", selection: $model.repeatType) {
+                            ForEach(RepeatType.allCases) { Text($0.displayName).tag($0) }
+                        }
+                        sliderRow("Canvas", $model.canvas, 256...1024)
                     }
                 }
+
                 Section("Service") {
                     TextField("URL", text: $model.serviceURLString).textFieldStyle(.roundedBorder)
                     Button("Export PNG", action: model.exportImage).disabled(model.image == nil)
@@ -63,6 +121,15 @@ struct GenerateView: View {
         .onChange(of: model.casing) { _, _ in model.scheduleRender() }
         .onChange(of: model.pad) { _, _ in model.scheduleRender() }
         .onChange(of: model.breaks) { _, _ in model.scheduleRender() }
+        .onChange(of: model.size) { _, _ in model.scheduleRender() }
+        .onChange(of: model.geoStyle) { _, _ in model.scheduleRender() }
+        .onChange(of: model.thickness) { _, _ in model.scheduleRender() }
+        .onChange(of: model.folds) { _, _ in model.scheduleRender() }
+        .onChange(of: model.rosetteMirror) { _, _ in model.scheduleRender() }
+        .onChange(of: model.friezeGroup) { _, _ in model.scheduleRender() }
+        .onChange(of: model.fieldMotif) { _, _ in model.scheduleRender() }
+        .onChange(of: model.cell) { _, _ in model.scheduleRender() }
+        .onChange(of: model.knotOutline) { _, _ in model.scheduleRender() }
         .task { if model.image == nil { model.scheduleRender() } }
     }
 

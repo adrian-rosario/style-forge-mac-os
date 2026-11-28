@@ -12,6 +12,7 @@ struct RepeatWorkspaceView: View {
     let ghostOpacity: Double
     let showGuides: Bool
     let version: Int
+    var canvasSize: Int = 720
 
     @State private var rendered: CGImage?
 
@@ -20,6 +21,7 @@ struct RepeatWorkspaceView: View {
         let ghost: Double
         let guides: Bool
         let version: Int
+        let canvas: Int
     }
 
     var body: some View {
@@ -33,9 +35,13 @@ struct RepeatWorkspaceView: View {
                 ProgressView()
             }
         }
-        .task(id: RenderKey(type: type, ghost: ghostOpacity, guides: showGuides, version: version)) {
+        .task(
+            id: RenderKey(
+                type: type, ghost: ghostOpacity, guides: showGuides, version: version,
+                canvas: canvasSize)
+        ) {
             rendered = RepeatComposer.render(
-                tile: tile, type: type, canvasW: 720, canvasH: 720,
+                tile: tile, type: type, canvasW: canvasSize, canvasH: canvasSize,
                 ghostOpacity: CGFloat(ghostOpacity), highlightCenter: showGuides)
         }
     }
