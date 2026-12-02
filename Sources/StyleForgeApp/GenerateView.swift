@@ -10,13 +10,18 @@ struct GenerateView: View {
     var body: some View {
         HSplitView {
             ZStack {
-                if model.repeatEnabled, let image = model.image {
+                if model.repeatEnabled, !model.isContinuous, !model.frameEnabled,
+                    let image = model.image
+                {
+                    // Bounded unit → stamp it into the chosen lattice.
                     RepeatWorkspaceView(
                         tile: image, type: model.repeatType, ghostOpacity: 1.0, showGuides: false,
                         version: model.imageVersion, canvasSize: model.canvas
                     )
                     .padding()
                 } else if let image = model.image {
+                    // Single unit, a continuous all-over already rendered at canvas size, or the
+                    // framed panel (composed in the model).
                     Image(decorative: image, scale: 1.0)
                         .resizable()
                         .interpolation(.none)
@@ -61,6 +66,16 @@ struct GenerateView: View {
                     if model.kind == .knot {
                         Toggle("Outline (drawn)", isOn: $model.knotOutline)
                     }
+                    if model.kind == .knotwork {
+                        Picker("Plate", selection: $model.knotworkPlateID) {
+                            ForEach(KnotworkLibrary.plates) { Text($0.displayName).tag($0.id) }
+                        }
+                        Picker("Panel", selection: $model.knotworkPanelID) {
+                            ForEach(KnotworkLibrary.panels(in: model.knotworkPlateID)) {
+                                Text($0.displayName).tag($0.id)
+                            }
+                        }
+                    }
                     sliderRow("Size", $model.size, 128...512)
                 }
 
@@ -91,16 +106,72 @@ struct GenerateView: View {
                     Section("Shape") {
                         sliderRow("Cell size", $model.cell, 4...24)
                     }
-                case .rosette:
-                    EmptyView()  // folds/mirror live in the Pattern section
+                case .knotfield:
+                    Section("Knot field") {
+                        Picker("Preset", selection: $model.knotfieldPreset) {
+                            ForEach(KnotFieldPresets.all) { Text($0.id).tag($0.id) }
+                        }
+                        Picker("Weave", selection: $model.knotfieldWeave) {
+                            Text("Diagonal knots").tag("diagonal")
+                            Text("Woven bars (plate 18)").tag("ortho")
+                        }
+                        if model.knotfieldWeave == "ortho" {
+                            sliderRow("Group (bars/band)", $model.group, 1...3)
+                        } else {
+                            Picker("Wall", selection: $model.knotfieldWall) {
+                                ForEach(KnotFieldPresets.walls, id: \.self) {
+                                    Text($0.capitalized).tag($0)
+                                }
+                            }
+                            sliderRow("Block (knot size)", $model.block, 1...6)
+                        }
+                        sliderRow("Period", $model.period, 32...96)
+                        sliderRow("Thickness", $model.core, 6...28)
+                        sliderRow("Casing", $model.casing, 0...10)
+                        Toggle("Outline (hollow ribbon)", isOn: $model.knotfieldOutline)
+                    }
+                case .rosette, .knotwork:
+                    EmptyView()  // rosette: folds/mirror; knotwork: plate/panel/palette — both in Pattern
                 }
                 Section("Repeat") {
                     Toggle("Tile this pattern", isOn: $model.repeatEnabled)
                     if model.repeatEnabled {
-                        Picker("Layout", selection: $model.repeatType) {
-                            ForEach(RepeatType.allCases) { Text($0.displayName).tag($0) }
+                        if model.isContinuous {
+                            Text("Seamless all-over — the strands interweave across the canvas.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Picker("Layout", selection: $model.repeatType) {
+                                ForEach(RepeatType.allCases) { Text($0.displayName).tag($0) }
+                            }
                         }
                         sliderRow("Canvas", $model.canvas, 256...1024)
+                    }
+                }
+
+                Section("Frame") {
+                    Toggle("Frame this pattern", isOn: $model.frameEnabled)
+                    if model.frameEnabled {
+                        Text(
+                            model.isContinuous
+                                ? "The field fills the panel inside a frieze border with corner motifs."
+                                : "Whole units fill the panel inside a frieze border (Repeat layout ignored)."
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
+                        sliderRow("Border width", $model.frameBorder, 16...128)
+                        sliderRow("Inset", $model.frameInset, 0...96)
+                        Picker("Border group", selection: $model.frameGroup) {
+                            ForEach(GenerateModel.friezeGroups, id: \.self) { Text($0).tag($0) }
+                        }
+                        sliderRow("Border period", $model.framePeriod, 16...128)
+                        if !model.repeatEnabled {
+                            sliderRow("Canvas", $model.canvas, 256...1024)
+                        }
+                    }
+                }
+
+                Section("Color") {
+                    Picker("Palette", selection: $model.palette) {
+                        ForEach(CuratedPalette.allCases) { Text($0.displayName).tag($0) }
                     }
                 }
 
@@ -115,7 +186,11 @@ struct GenerateView: View {
             .formStyle(.grouped)
             .frame(width: 280)
         }
-        .onChange(of: model.kind) { _, _ in model.scheduleRender() }
+        .onChange(of: model.kind) { _, newKind in
+            // Entering the woven-field type: apply the selected preset so the controls match it.
+            if newKind == .knotfield { model.applyKnotFieldPreset(model.knotfieldPreset) }
+            model.scheduleRender()
+        }
         .onChange(of: model.period) { _, _ in model.scheduleRender() }
         .onChange(of: model.core) { _, _ in model.scheduleRender() }
         .onChange(of: model.casing) { _, _ in model.scheduleRender() }
@@ -130,6 +205,36 @@ struct GenerateView: View {
         .onChange(of: model.fieldMotif) { _, _ in model.scheduleRender() }
         .onChange(of: model.cell) { _, _ in model.scheduleRender() }
         .onChange(of: model.knotOutline) { _, _ in model.scheduleRender() }
+        .onChange(of: model.block) { _, _ in model.scheduleRender() }
+        .onChange(of: model.group) { _, _ in model.scheduleRender() }
+        .onChange(of: model.knotfieldOutline) { _, _ in model.scheduleRender() }
+        .onChange(of: model.knotfieldWall) { _, _ in model.scheduleRender() }
+        .onChange(of: model.knotfieldWeave) { _, _ in model.scheduleRender() }
+        .onChange(of: model.knotfieldPreset) { _, newValue in
+            model.applyKnotFieldPreset(newValue)  // sets period/block/core/casing/wall/outline
+            model.scheduleRender()
+        }
+        .onChange(of: model.knotworkPlateID) { _, _ in
+            // A different plate may not have the current panel — snap back to the first.
+            model.knotworkPanelID = "01"
+            model.scheduleRender()
+        }
+        .onChange(of: model.knotworkPanelID) { _, _ in model.scheduleRender() }
+        .onChange(of: model.palette) { _, _ in model.scheduleRender() }
+        // For continuous types, tiling and canvas size change the render size itself,
+        // so they must re-request. (Bounded types stamp locally; no re-render needed.)
+        // A framed panel is composed at canvas size whatever the type, so it always re-renders.
+        .onChange(of: model.repeatEnabled) { _, _ in
+            if model.isContinuous && !model.frameEnabled { model.scheduleRender() }
+        }
+        .onChange(of: model.canvas) { _, _ in
+            if model.isContinuous || model.frameEnabled { model.scheduleRender() }
+        }
+        .onChange(of: model.frameEnabled) { _, _ in model.scheduleRender() }
+        .onChange(of: model.frameBorder) { _, _ in if model.frameEnabled { model.scheduleRender() } }
+        .onChange(of: model.frameInset) { _, _ in if model.frameEnabled { model.scheduleRender() } }
+        .onChange(of: model.frameGroup) { _, _ in if model.frameEnabled { model.scheduleRender() } }
+        .onChange(of: model.framePeriod) { _, _ in if model.frameEnabled { model.scheduleRender() } }
         .task { if model.image == nil { model.scheduleRender() } }
     }
 
