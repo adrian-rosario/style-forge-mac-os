@@ -4,7 +4,7 @@ import StyleForgeKit
 /// Curated two-tone palettes applied across every generator — the knotwork panels recolor locally with
 /// `fg`/`bg`, and the service generators receive the same pair as `fg=`/`bg=` hex options. One picker,
 /// consistent "designed" color everywhere, instead of plain black-on-white.
-enum CuratedPalette: String, CaseIterable, Identifiable {
+enum CuratedPalette: String, CaseIterable, Identifiable, PaletteProviding {
     case inkOnCream
     case blackOnWhite
     case crimsonOnSand

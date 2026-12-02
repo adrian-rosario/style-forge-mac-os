@@ -5,14 +5,15 @@
 ```sh
 swift build
 swift test
-swift format lint -r Sources Tests   # CI enforces this
-swift format -i -r Sources Tests      # auto-format in place
+swift format lint --strict -r Sources Tests   # CI enforces this
+swift format -i -r Sources Tests              # auto-format in place
 ```
 
 ## Code conventions
 
-- **One primary type per file**, named after it. Group files by responsibility
-  (`Model/`, `Palette/`, `Dither/`, `Pipeline/`, `GPU/`).
+- **One primary type per file**, named after it. Group the engine (`StyleForgeKit`) files by
+  responsibility (`Model/`, `Palette/`, `Dither/`, `Pipeline/`, `Repeat/`, `Pattern/`). GPU/Metal code
+  lives in the app target (`StyleForgeApp`), not the engine.
 - **Small files** — aim for ~150 lines or fewer. If a file outgrows that, it's doing too much; split it.
 - **Clear, concise names.** Descriptive, not verbose: `BayerMatrix`, not `OrderedDitherThresholdMatrixGenerator`.
 - **Swift 6 strict concurrency.** Value types are `Sendable`; shared mutable state lives in actors.

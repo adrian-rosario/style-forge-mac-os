@@ -5,10 +5,12 @@ with live GPU preview, classic palettes, color cycling, and a pattern-making wor
 tune the sliders, and export. Built as a clean, test-backed showpiece for native Apple image processing
 (Core Image / Metal) — engine-first, deterministic, fully unit-tested.
 
+_Screenshots coming soon._
+
 ## Features
 
 - **Pixelation pipeline** — box-average downscale → palette quantize → dither → nearest-neighbor upscale.
-- **Palettes** — built-ins (Game Boy, NES/CGA, PICO-8, Sweetie 16, 1-bit) or median-cut extraction from
+- **Palettes** — built-ins (Game Boy, CGA, PICO-8, Sweetie 16, 1-bit) or median-cut extraction from
   the image; export the palette as `.gpl` / hex.
 - **Dithering** — none / ordered (Bayer) / Floyd–Steinberg / Atkinson, with strength, plus an optional
   **gamma-correct** mode (dither in linear light for accurate midtones).
@@ -19,8 +21,9 @@ tune the sliders, and export. Built as a clean, test-backed showpiece for native
 - **Before/after** — split-slider comparison.
 - **Pattern maker** — select a region of the result and turn it into a seamless tile via the companion
   [`pattern-forge`](https://github.com/adrian-rosario/pattern-forge) service (seam tiles, wallpaper
-  groups, interlace, knotwork). Preview the **repeat** (straight / half-drop / half-brick / diamond /
-  ogee / scallop) with ghosted neighbors and export a swatch.
+  groups, interlace, knotwork). Pattern generation and the curated motif tiles come from the service over
+  HTTP — they are not bundled in the app, so this mode needs the service running. Preview the **repeat**
+  (straight / half-drop / half-brick / diamond / ogee / scallop) with ghosted neighbors and export a swatch.
 
 ## Architecture
 
@@ -47,6 +50,10 @@ swift run StyleForgeApp
 Requires a recent Swift 6 toolchain (Xcode 16+); targets macOS 14+, Swift 6 language mode with strict
 concurrency. The Metal shader is compiled at runtime from embedded source, so no extra toolchain
 component is needed to build.
+
+Tests use **Swift Testing** (`@Test` / `#expect`) and run with `swift test`. Formatting is enforced with
+**swift-format** (`swift format lint --strict Sources Tests`). GitHub Actions runs build, test and the
+format lint on every push and pull request.
 
 The **pattern maker** feature talks to the `pattern-forge` service; run that separately (default
 `http://localhost:8080`, configurable in the inspector) to use pattern generation. Everything else works

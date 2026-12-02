@@ -170,8 +170,40 @@ struct GenerateView: View {
                 }
 
                 Section("Color") {
-                    Picker("Palette", selection: $model.palette) {
-                        ForEach(CuratedPalette.allCases) { Text($0.displayName).tag($0) }
+                    Picker("Palette", selection: $model.paletteChoice) {
+                        ForEach(CuratedPalette.allCases) {
+                            Text($0.displayName).tag(GenerateModel.PaletteChoice.curated($0))
+                        }
+                        if !model.generatedPalettes.isEmpty {
+                            Divider()
+                            ForEach(model.generatedPalettes) {
+                                Text($0.displayName).tag(GenerateModel.PaletteChoice.generated($0.id))
+                            }
+                        }
+                    }
+
+                    // OS-1: palettes from a theme. Explicit action (a local model takes seconds),
+                    // never a live field — the model only drafts, the validated results land above.
+                    HStack(spacing: 6) {
+                        TextField("From a theme…", text: $model.themeInput)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { model.generatePalettes() }
+                        Button(action: model.generatePalettes) {
+                            if model.isGeneratingPalettes {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "sparkles")
+                            }
+                        }
+                        .disabled(
+                            model.isGeneratingPalettes
+                                || model.themeInput.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if let error = model.paletteError {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    } else {
+                        Text("Colors proposed by your local Ollama, then validated.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
 
@@ -220,7 +252,7 @@ struct GenerateView: View {
             model.scheduleRender()
         }
         .onChange(of: model.knotworkPanelID) { _, _ in model.scheduleRender() }
-        .onChange(of: model.palette) { _, _ in model.scheduleRender() }
+        .onChange(of: model.paletteChoice) { _, _ in model.scheduleRender() }
         // For continuous types, tiling and canvas size change the render size itself,
         // so they must re-request. (Bounded types stamp locally; no re-render needed.)
         // A framed panel is composed at canvas size whatever the type, so it always re-renders.

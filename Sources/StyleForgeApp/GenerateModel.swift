@@ -85,8 +85,91 @@ final class GenerateModel {
     var knotworkPanelID = "01"
 
     // Shared across every generator: the selected pair is sent as fg/bg hex to the service (knotwork
-    // panels included, now that their tiles are served by the Pro `type=motif` engine).
-    var palette: CuratedPalette = .inkOnCream
+    // panels included, now that their tiles are served by the Pro `type=motif` engine). The choice
+    // is either a fixed curated palette or one the local model drafted (OS-1) — both supply the same
+    // fg/bg hex and colors through `PaletteProviding`, so the generators don't care which it is.
+    enum PaletteChoice: Hashable {
+        case curated(CuratedPalette)
+        case generated(String)  // GeneratedPalette.id
+    }
+
+    var paletteChoice: PaletteChoice = .curated(.inkOnCream)
+
+    /// The palette currently driving every generator, whatever its source. Falls back to the
+    /// default curated pair if a generated id is somehow stale (e.g. the list was replaced).
+    var activePalette: any PaletteProviding {
+        switch paletteChoice {
+        case .curated(let curated):
+            return curated
+        case .generated(let id):
+            return generatedPalettes.first { $0.id == id } ?? CuratedPalette.inkOnCream
+        }
+    }
+
+    // MARK: - Palettes from a theme (OS-1)
+
+    /// Validated drafts from the local model, offered beside the curated palettes.
+    private(set) var generatedPalettes: [GeneratedPalette] = []
+    /// The "From a theme" field text (explicit action — inference is seconds, not a live slider).
+    var themeInput = ""
+    private(set) var isGeneratingPalettes = false
+    private(set) var paletteError: String?
+
+    /// Injectable so the app uses the real local Ollama and tests swap a fake in — the model never
+    /// reaches the network itself.
+    private let paletteSource: any ThemePaletteSource
+
+    init(paletteSource: any ThemePaletteSource = OllamaClient()) {
+        self.paletteSource = paletteSource
+    }
+
+    /// Ask the local model for palettes on `themeInput`, validate, and append the survivors. The
+    /// model only drafts: `PaletteResponseParser` (inside the source) has already dropped anything
+    /// invalid before we see it. Unreachable server or an empty result shows a friendly message.
+    func generatePalettes() {
+        let theme = themeInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !theme.isEmpty, !isGeneratingPalettes else { return }
+        isGeneratingPalettes = true
+        paletteError = nil
+        let source = paletteSource
+        Task {
+            do {
+                let drafts = try await source.palettes(theme: theme)
+                if drafts.isEmpty {
+                    paletteError = "No usable palettes came back. Try a different theme."
+                } else {
+                    mergeGenerated(drafts)
+                }
+            } catch {
+                paletteError = Self.friendlyMessage(for: error)
+            }
+            isGeneratingPalettes = false
+        }
+    }
+
+    /// Append drafts not already present (dedup by the color-pair id) and select the first new one.
+    private func mergeGenerated(_ drafts: [GeneratedPalette]) {
+        let existing = Set(generatedPalettes.map(\.id))
+        let fresh = drafts.filter { !existing.contains($0.id) }
+        generatedPalettes.append(contentsOf: fresh)
+        if let first = fresh.first ?? drafts.first {
+            paletteChoice = .generated(first.id)
+            scheduleRender()
+        }
+    }
+
+    private static func friendlyMessage(for error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .cannotConnectToHost, .cannotFindHost, .networkConnectionLost,
+                .notConnectedToInternet, .timedOut:
+                return "Couldn't reach Ollama at localhost:11434. Is it running?"
+            default:
+                break
+            }
+        }
+        return "Palette generation failed: \(error.localizedDescription)"
+    }
 
     // Repeat/compose the generated unit (COMP-A bridge).
     var repeatEnabled = false
@@ -190,19 +273,20 @@ final class GenerateModel {
 
         // Border strip: snap the period so whole repeats span the edge, then ask for exactly
         // that many (the frieze engine returns width = whole periods, height = `height`).
+        let active = activePalette
         let fit = FrameLayout.fittedPeriod(edgeLength: layout.top.width, desired: framePeriod)
         let stripOptions: [String: String] = [
             "type": "frieze", "group": frameGroup, "period": String(fit.period),
-            "height": String(band), "fg": palette.fgHex, "bg": palette.bgHex,
+            "height": String(band), "fg": active.fgHex, "bg": active.bgHex,
         ]
         // Corner: an 8-fold medallion (the rosette engine's floor is 64 px; scaled to the band).
         let cornerSide = max(64, band)
         let cornerOptions: [String: String] = [
             "type": "rosette", "folds": "8", "mirror": "true",
-            "fg": palette.fgHex, "bg": palette.bgHex,
+            "fg": active.fgHex, "bg": active.bgHex,
         ]
-        let fg = palette.fg
-        let bg = palette.bg
+        let fg = active.fg
+        let bg = active.bg
         let border = frameBorder
         let inset = frameInset
         let fieldCols = cols
@@ -272,9 +356,11 @@ final class GenerateModel {
 
     private func buildOptions() -> [String: String] {
         var options: [String: String] = ["type": kind.rawValue, "period": String(period)]
-        // Curated palette applies to every service generator via the fg/bg color hook.
-        options["fg"] = palette.fgHex
-        options["bg"] = palette.bgHex
+        // The selected palette (curated or model-generated) applies to every service generator via
+        // the fg/bg color hook.
+        let active = activePalette
+        options["fg"] = active.fgHex
+        options["bg"] = active.bgHex
         switch kind {
         case .interlace:
             options["core"] = String(core)
