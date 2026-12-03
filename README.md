@@ -5,7 +5,16 @@ with live GPU preview, classic palettes, color cycling, and a pattern-making wor
 tune the sliders, and export. Built as a clean, test-backed showpiece for native Apple image processing
 (Core Image / Metal) — engine-first, deterministic, fully unit-tested.
 
-_Screenshots coming soon._
+## Screenshots
+
+![Pixelate mode: a photo turned into palette-locked, dithered pixel art, with the full inspector — pixel size, palette extraction, dither mode, gamma-correct, and live palette swatches.](docs/images/pixelate.png)
+
+*Pixelate mode — box-average downscale → palette quantize → dither → nearest-neighbor upscale, tuned live. Here: a 16-colour palette extracted from the image, Atkinson dithering.*
+
+| Color cycling | Pattern maker |
+| --- | --- |
+| ![Color-cycle controls animating the locked palette mid-frame, with pause, scrub, and still/GIF export.](docs/images/color-cycle.png) | ![Generate mode producing a seamless woven-knot field, with the full pattern-maker inspector.](docs/images/generate-knotwork.png) |
+| Animate the locked palette; pause, scrub to a frame, export a still or a looping GIF. | Generate mode: seamless, parametric patterns (here a woven-knot field) via the `pattern-forge` service. |
 
 ## Features
 
