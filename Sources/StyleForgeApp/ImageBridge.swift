@@ -7,10 +7,10 @@ import UniformTypeIdentifiers
 /// The platform glue between CoreGraphics images and the engine's `PixelBuffer`.
 /// Keeping it in the app means `StyleForgeKit` stays pure and platform-free.
 enum ImageBridge {
-    /// Decode an image file into a `CGImage`.
+    /// Decode an image file into a `CGImage`, upright — EXIF orientation baked into the pixels so a
+    /// portrait phone photo doesn't come in sideways. (Delegates to `OrientedImageLoader` in the kit.)
     static func loadCGImage(from url: URL) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        OrientedImageLoader.load(from: url)
     }
 
     /// Draw a `CGImage` into an RGBA8 buffer and lift out the RGB pixels.
